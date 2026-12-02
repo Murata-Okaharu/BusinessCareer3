@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#f1f4f4;--fg:#14212b;--card:#fff;--pri:#00796b;--on:#fff;--bd:#c5d0d0;--ok:#1b7f3b;--ng:#c0392b;--hl:#ffe9a8;color-scheme:light dark}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1719;--fg:#e8f0f0;--card:#182326;--pri:#4db6a8;--on:#06201c;--bd:#2f4144;--ok:#4cc26f;--ng:#ff7b6b;--hl:#4a3f12}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--fg);font:17px/1.7 "Hiragino Sans","Yu Gothic UI","Noto Sans JP","Segoe UI",sans-serif}
+main{max-width:560px;margin:0 auto;padding:16px 16px 48px}
+h1{font-size:26px;margin:24px 0 4px}small,.vn{color:inherit;opacity:.75;font-size:.85em}
+input,select,button{font:inherit;width:100%;min-height:52px;margin:6px 0;padding:8px 12px;border-radius:10px;border:2px solid var(--bd);background:var(--card);color:var(--fg)}
+button{background:var(--pri);color:var(--on);border-color:var(--pri);font-weight:700;cursor:pointer}
+button.g{background:transparent;color:var(--fg);border-color:var(--bd);width:auto;min-height:44px}
+button.s{width:auto;min-height:40px;padding:2px 12px;background:transparent;color:var(--pri)}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--hl);outline-offset:2px}
+.card{background:var(--card);border:2px solid var(--bd);border-radius:14px;padding:16px;margin:10px 0}
+.big{font-size:30px;font-weight:700;line-height:2}.row{display:flex;gap:10px}.row button{flex:1}
+.ng{background:transparent;color:var(--ng);border-color:var(--ng)}
+.o{display:block;text-align:left;background:var(--card);color:var(--fg);border-color:var(--bd);font-weight:400}
+.o.y{border-color:var(--ok);background:var(--ok);color:#fff}.o.n{border-color:var(--ng);background:var(--ng);color:#fff}
+rt{font-size:.5em}.ex{background:var(--hl);border-radius:8px;padding:6px 10px;margin:8px 0}
+#msg,#err{color:var(--ng)}label{display:block;margin-top:12px;font-weight:700}
+</style></head><body><main>
+<section id="lg"><h1>専門用語集<br><small>Từ điển thuật ngữ</small></h1>
+<input id="id" placeholder="社員ID / Mã nhân viên" autocomplete="username"><input id="pw" type="password" placeholder="パスワード / Mật khẩu" autocomplete="current-password">
+<button onclick="login()">ログイン / Đăng nhập</button><p id="msg"></p></section>
+<section id="hm" hidden><h1 id="hi"></h1><p id="sum"></p>
+<label>学習 / Học — 分野</label><select id="fd"></select><button onclick="startStudy()">学習する / Bắt đầu học</button><button class="g" style="width:100%" onclick="startStudy(true)">ぜんぶ もう一度 / Học lại tất cả</button>
+<button class="g" style="width:100%" onclick="grammar()">文法 / Ngữ pháp</button>
+<label>テスト / Kiểm tra</label><select id="ty"><option value="a">日本語 → ベトナム語</option><option value="b">ベトナム語 → 日本語</option><option value="c">説明 → 用語</option></select>
+<select id="tf"></select><button onclick="startTest()">テストする / Làm bài (10問)</button></section>
+<section id="gr" hidden><button class="g" onclick="home()">← もどる</button><h1>文法<br><small>Ngữ pháp thường gặp trong đề thi</small></h1><div id="gl"></div></section>
+<section id="st" hidden><button class="g" onclick="home()">← もどる</button> <span id="cnt"></span><div id="sc" class="card"></div>
+<div class="row"><button class="ng" onclick="done(false)">もう一度<br><small>Học lại</small></button><button onclick="done(true)">覚えた<br><small>Đã nhớ</small></button></div><button class="g" style="width:100%" onclick="quit()">やめる / Dừng học</button></section>
+<section id="ts" hidden><button class="g" onclick="quitTest()">やめる / Dừng</button> <span id="pg"></span><div id="qq" class="card big"></div><div id="op"></div><div id="fb"></div></section>
+<p id="err" role="status"></p>
+</main><script>
+var IV=[0,1,3,7,14,30],PQ=[],J=[],busy=0,G=[],T=[],P={},Q=[],cur,tok,R,$=function(i){return document.getElementById(i)};
+function esc(s){return String(s==null?'':s).replace(/[&<>]/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;'}[c]})}
+function rb(s){return esc(s).replace(/([一-龠々ヶA-Za-z0-9]+)《([^》]+)》/g,'<ruby>$1<rt>$2</rt></ruby>')}
+function tm(x){return '<ruby>'+esc(x.t)+'<rt>'+esc(x.k)+'</rt></ruby>'}
+function day(n){var d=new Date();d.setDate(d.getDate()+n);d.setMinutes(d.getMinutes()-d.getTimezoneOffset());return d.toISOString().slice(0,10)}
+function show(i){['lg','hm','st','ts','gr'].forEach(function(x){$(x).hidden=x!=i})}
+function fail(e){if(/ログイン/.test(e.message)){alert(e.message);show('lg')}else $('err').textContent='保存できませんでした。もう一度 ためしてください / Chưa lưu được: '+e.message}
+function job(n,a){J.push([n,a||[]]);run()}
+function run(){if(busy||!J.length)return;var j=J.shift(),n=j[0],a=j[1];if(n=='saveProg'){if(!PQ.length){run();return}a=[PQ.splice(0)]}busy=1;var g=google.script.run.withSuccessHandler(function(){busy=0;$('err').textContent='';run()}).withFailureHandler(function(e){busy=0;if(n=='saveProg')PQ=a[0].concat(PQ);fail(e);run()});g[n].apply(g,[tok].concat(a))}
+function quit(){home()}
+function grammar(){$('gl').innerHTML=G.length?G.map(function(g){return'<div class="card"><div class="big">'+esc(g.h)+'</div><p class="vn">'+esc(g.y)+'</p><p><b>'+esc(g.v)+'</b></p><p>'+rb(g.s)+'</p><div class="ex">'+rb(g.e)+'</div></div>'}).join(''):'<p>まだ ありません / Chưa có</p>';show('gr')}
+function quitTest(){if(confirm('テストを やめますか？ 点数は 記録されません / Dừng bài? Điểm sẽ không được lưu'))home()}
+function shuf(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1)),t=a[i];a[i]=a[j];a[j]=t}return a}
+function sp(id,k){var x=T.filter(function(y){return y.id==id})[0];try{var u=new SpeechSynthesisUtterance(k?x.e.replace(/《[^》]*》/g,''):x.k);u.lang='ja-JP';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function ch(x){return '<div class="big">'+tm(x)+' <button class="s" onclick="sp(\''+x.id+'\',0)">🔊</button></div><p><b>'+esc(x.v)+'</b></p><p>'+rb(x.j)+'</p><p class="vn">'+esc(x.jv)+'</p><div class="ex">'+rb(x.e)+' <button class="s" onclick="sp(\''+x.id+'\',1)">🔊</button><br><span class="vn">'+esc(x.ev)+'</span></div>'}
+function login(){$('msg').textContent='…';google.script.run.withFailureHandler(fail).withSuccessHandler(function(r){if(!r.ok){$('msg').textContent=r.msg;return}tok=r.token;google.script.run.withFailureHandler(fail).withSuccessHandler(function(d){T=d.terms;P=d.prog;G=d.grammar||[];$('hi').textContent=d.name+' さん';var f=[];T.forEach(function(x){if(f.indexOf(x.f)<0)f.push(x.f)});var o='<option value="">全部 / Tất cả</option>'+f.map(function(x){return'<option>'+esc(x)+'</option>'}).join('');$('fd').innerHTML=o;$('tf').innerHTML=o;home()}).getData(tok)}).login($('id').value,$('pw').value)}
+function home(){var t=day(0),n=0,d=0;T.forEach(function(x){var p=P[x.id];if(p&&p.b>=2)n++;if(!p||p.n<=t)d++});$('sum').innerHTML='覚えた / Đã nhớ: <b>'+n+' / '+T.length+'</b><br>今日 学習できる語 / Từ cần học hôm nay: <b>'+d+'</b>';show('hm')}
+function startStudy(all){var f=$('fd').value,t=day(0);Q=T.filter(function(x){return(!f||x.f==f)&&(all===true||!P[x.id]||P[x.id].n<=t)});if(!Q.length){if(all!==true&&confirm('今日の分は ぜんぶ おわりました。ぜんぶ もう一度 しますか？ / Đã học hết hôm nay. Học lại tất cả?'))startStudy(true);return}show('st');card()}
+function card(){if(!Q.length){alert('おわりました！ / Xong rồi!');home();return}cur=Q[0];$('cnt').textContent='のこり '+Q.length;$('sc').innerHTML=ch(cur)}
+function upd(x,ok){var b=ok?Math.min(((P[x.id]||{b:0}).b)+1,5):0;P[x.id]={b:b,n:day(IV[b])};return{id:x.id,box:b,next:P[x.id].n,ok:ok}}
+function done(ok){var x=cur,u=upd(x,ok);PQ.push(u);job('saveProg');Q.shift();if(!ok)Q.push(x);card()}
+function startTest(){var f=$('tf').value,p=T.filter(function(x){return!f||x.f==f});if(p.length<4)p=T;Q=shuf(p).slice(0,10);R={ty:$('ty').value,f:f,i:0,c:0,w:[],u:[]};show('ts');ask()}
+function opt(x){return R.ty=='a'?esc(x.v):tm(x)}
+function ask(){var q=Q[R.i],pool=T.filter(function(x){return x.id!=q.id&&x.f==q.f});if(pool.length<3)pool=T.filter(function(x){return x.id!=q.id});R.q=q;R.o=shuf([q].concat(shuf(pool).slice(0,3)));$('pg').textContent=(R.i+1)+' / '+Q.length;$('qq').innerHTML=R.ty=='a'?tm(q):R.ty=='b'?esc(q.v):'<span style="font-size:19px">'+rb(q.j)+'</span>';$('fb').innerHTML='';$('op').innerHTML=R.o.map(function(x,i){return'<button class="o" onclick="pick('+i+')">'+opt(x)+'</button>'}).join('')}
+function pick(i){var q=R.q,ok=R.o[i].id==q.id,b=$('op').children;for(var k=0;k<b.length;k++){b[k].disabled=true;if(R.o[k].id==q.id)b[k].className='o y';}if(!ok)b[i].className='o n';if(ok)R.c++;else R.w.push(q.id);R.u.push(upd(q,ok));var last=R.i==Q.length-1;$('fb').innerHTML='<div class="card"><b>'+(ok?'⭕ せいかい / Đúng':'❌ ちがいます / Sai')+'</b>'+ch(q)+'</div><button onclick="nxt()">'+(last?'けっか / Kết quả':'つぎへ / Tiếp')+'</button>'}
+function nxt(){R.i++;if(R.i<Q.length){ask();return}var n=Q.length,tl={a:'日本語→ベトナム語',b:'ベトナム語→日本語',c:'説明→用語'}[R.ty];job('saveRes',[tl,R.f||'全部',n,R.c,R.w.join(', ')]);PQ.push.apply(PQ,R.u);job('saveProg');$('pg').textContent='';$('op').innerHTML='';$('fb').innerHTML='<button onclick="home()">もどる / Quay lại</button>';$('qq').innerHTML='<span>'+R.c+' / '+n+' 点<br><small>'+(R.c==n?'すごい！ / Tuyệt vời!':'まちがえた語は あした また 出ます / Từ sai sẽ hiện lại')+'</small></span>'}
+</script></body></html>
